@@ -495,6 +495,7 @@ infra/                                         OpenTofu
 tests/                                     ✅ repo-wide guards: architecture, algorithm contract, pin matrix
 docs/                                      ✅ README index, ARCHITECTURE, ROADMAP, adr/, phases/, reference/, runbooks/
 make/                                      ✅ make includes: dev.mk, verify.mk, bootstrap.mk, infra.mk, deploy.mk …
+CLAUDE.md  .claude/                        ✅ rules, agents, workflows and the guard hook for Claude Code (ADR 0014)
 .github/                                   ✅ workflows/, CONTRIBUTING.md, renovate.json, linters/
 Makefile  pyproject.toml  uv.lock  README.md
 ```

@@ -28,8 +28,11 @@ uv run pre-commit install
 - **Dependencies:** add them with `uv add --package <pkg> <dep>` and commit `uv.lock`.
 
 ## Branches & commits
-- **One branch per phase:** `phase/pN-<slug>` (e.g. `phase/p2-cloud-cluster`) from `main` → PR → merge commit →
-  annotated tag `pN-<slug>` on the merge → delete the branch. CI must be green (amd64 + arm64, pin matrix, secret scan).
+([ADR 0014](../docs/adr/0014-agent-workflow-and-small-prs.md); with the agents: [runbook](../docs/runbooks/agent-workflow.md))
+- **Small PRs:** one purpose each, about 400 changed lines without lock files. Branch `phase/pN/<slug>` (e.g. `phase/p5/store`)
+  from `main` → PR → merge commit → delete the branch. CI must be green (amd64 + arm64, pin matrix, secret scan).
+- A PR that needs another waits for its merge. Unfinished parts stay disabled in `deploy/envs/oci`, because Argo CD deploys `main`.
+- The merge of a phase's last PR gets the annotated tag `pN-<slug>`.
 - Work between phases: `chore/<slug>`, same flow, no tag.
 
 ## Where files go ([ADR 0009](../docs/adr/0009-repository-layout-and-branches.md))
