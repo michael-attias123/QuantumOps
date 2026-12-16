@@ -16,4 +16,6 @@ Contributing rules: [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md). Runbo
 |---|---|
 | P0 Foundations | [p0-overview.md](phases/p0-overview.md) ✅ |
 | P1 L0 contract + local runtime | [p1-overview.md](phases/p1-overview.md) ✅ |
-| P2 Cloud cluster | **before you start:** [p2-prerequisites.md](phases/p2-prerequisites.md) |
+| P2 Cloud cluster | [p2-overview.md](phases/p2-overview.md) ✅ (prerequisites: [p2-prerequisites.md](phases/p2-prerequisites.md)) |
+| P3 GitOps bootstrap | [p3-overview.md](phases/p3-overview.md) ✅ |
+| P4 Vault + External Secrets | next |
