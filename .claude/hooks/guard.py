@@ -88,14 +88,32 @@ class Violation:
 
 
 def _closing(text: str, start: int) -> int:
-    """Index of the ``)`` that closes a ``$(`` whose body starts at ``start``."""
+    """Index of the ``)`` that closes a ``$(`` whose body starts at ``start``.
+
+    Heredoc bodies are skipped: their text is data, so an apostrophe or a ``)`` in them doesn't count.
+    """
     depth, i, quote = 1, start, ""
+    heredocs: list[str] = []
     while i < len(text):
         c = text[i]
         if c == "\\" and quote != "'":
             i += 1
         elif quote:
             quote = "" if c == quote else quote
+        elif (here := re.match(r"<<-?\s*(['\"]?)([\w.-]+)\1", text[i:])) and text[
+            i : i + 3
+        ] != "<<<":
+            heredocs.append(here[2])
+            i += here.end() - 1
+        elif c == "\n" and heredocs:
+            for marker in heredocs:
+                found = re.compile(rf"^\t*{re.escape(marker)}[ \t]*$", re.MULTILINE).search(
+                    text, i + 1
+                )
+                if not found:
+                    raise ValueError("unterminated heredoc")
+                i = found.end() - 1
+            heredocs = []
         elif c in "'\"":
             quote = c
         elif c == "(":

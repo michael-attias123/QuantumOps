@@ -97,8 +97,13 @@ BLOCKED = [
     "rm -rf ~",
     "rm -rf ..",
     "rm -rf .git",
+    # commands around a heredoc inside $( ) are still read
+    "echo \"$(cat <<'EOF'\nit's fine\nEOF\n)\" && tofu apply",
+    "echo \"$(cat <<'EOF'\nx\nEOF\ntofu apply)\"",
+    "echo \"$(bash <<'EOS'\ntofu apply\nEOS\n)\"",
     # can't be checked
     "echo 'unbalanced",
+    "echo \"$(cat <<'EOF'\nnever ends)\"",
 ]
 
 ALLOWED = [
@@ -132,6 +137,9 @@ ALLOWED = [
     "ls research/algorithms > /tmp/list.txt 2>&1",
     "uv run qops run --local research/algorithms/ghz_benchmark --state-dir .qops/x",
     "bash .claude/scripts/worktree.sh new phase/p5/store",
+    # how Claude Code writes commit messages and PR bodies: a heredoc inside $( ), with apostrophes and parentheses
+    "git commit -m \"$(cat <<'EOF'\ndeploy: add ESO (wave 0)\n\nIt doesn't touch the cluster.\nEOF\n)\"",
+    "gh pr create --draft --title t --body \"$(cat <<'EOF'\n## Not checked\n- The hook isn't run live :)\nEOF\n)\"",
 ]
 
 
