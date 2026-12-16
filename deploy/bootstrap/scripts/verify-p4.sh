@@ -84,7 +84,12 @@ check vault_up
 check store_ready
 check synced
 check owned_by_eso
-check comes_back
-check operator_running
+# The delete test removes the only copy of the operator's credentials: run it only when ESO can bring them back.
+if ((failed == 0)); then
+  check comes_back
+  check operator_running
+else
+  warn "skipped the delete test: the checks above must pass first, or the Secret might not come back"
+fi
 ((failed == 0)) || die "P4 checks failed"
 ok "P4 checks passed"
