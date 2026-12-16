@@ -1,6 +1,6 @@
 # ADR 0009 — Repository layout and branch lifecycle
 
-- **Status:** Accepted
+- **Status:** Accepted; branch lifecycle superseded by [ADR 0014](0014-agent-workflow-and-small-prs.md)
 - **Date:** 2026-11-05
 
 ## Context
