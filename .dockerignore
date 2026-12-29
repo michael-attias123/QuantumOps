@@ -2,6 +2,7 @@
 .git
 .venv
 .cache
+.claude
 .qops
 **/__pycache__
 **/*.pyc

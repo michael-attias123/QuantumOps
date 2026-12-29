@@ -8,8 +8,8 @@ checked, with each check scripted as `make verify-pN`. The design behind each it
 - **GitOps.** If it runs in the cluster, it's declared in Git. The only imperative steps are `tofu apply` for the
   cluster and the Vault init/seed scripts.
 - **No secrets in Git.** Secrets go through `make seed-secrets` → Vault, or as sensitive OpenTofu variables. gitleaks runs in CI.
-- **One branch per phase:** `phase/pN-<slug>` from `main` → PR → merge commit → tag `pN-<slug>` → delete the branch
-  ([ADR 0009](adr/0009-repository-layout-and-branches.md)). New folders appear only when the phase fills them.
+- **Small PRs:** a phase is split into PRs with one purpose each, on `phase/pN/<slug>` branches from `main`; the last merge gets
+  the tag `pN-<slug>` ([ADR 0014](adr/0014-agent-workflow-and-small-prs.md), [how to run it](runbooks/agent-workflow.md)). New folders appear only when the phase fills them.
 - **Work from any computer.** Each machine needs only `git`, `uv`, `tailscale`, `kubectl` (plus `tofu` for P2). Nothing
   depends on one particular laptop.
 - Each phase ends with updated docs (ADRs, runbooks) for whatever it introduced, **and a phase overview in
