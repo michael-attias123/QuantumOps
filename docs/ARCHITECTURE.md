@@ -411,8 +411,10 @@ In CI and offline dev the same code runs against in-cluster **Postgres + MinIO**
 | `gpu_usage` | provider, week, gpu_hours |
 | `backend_cache` | provider, backend, day, target_ref, calibration_ref |
 
-- **RLS is enabled on every table with no policies**, so the public PostgREST/anon path is fully denied. Access is only
-  through Vault-issued Postgres roles.
+- The tables live in the schema `qops`, not `public`, and belong to `qops_owner`, a role that can't log in.
+- **RLS is enabled on every table**, with policies only for the platform's own roles (`qops_worker`, `qops_tracker`,
+  `qops_readonly`), so the public PostgREST/anon path is denied. Access is only through Vault-issued logins that are
+  members of one of those roles.
 - **Artifacts** live in Storage bucket `qops-artifacts` under `runs/{run_id}/it-{n}/`:
   `state.json` (algorithm + optimizer state, RNG seeds, `schema_version`, git SHA, image digests) · `circuits.qpy` ·
   `prep_meta.json` · `results.npz.zst` · `post.json`.
