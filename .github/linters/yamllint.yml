@@ -3,6 +3,7 @@ extends: default
 ignore: |
   .venv/
   .cache/
+  .claude/worktrees/
   docs/reference/
   # Helm templates are Go templates, not YAML; `make deploy-check` renders and validates them instead.
   deploy/**/templates/
