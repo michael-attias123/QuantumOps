@@ -12,6 +12,8 @@ QOPS_CONFIG_DIR="${QOPS_CONFIG_DIR:-$HOME/.config/qops}"
 QOPS_DRY_RUN="${QOPS_DRY_RUN:-0}"
 OCI_CONFIG_FILE="${OCI_CONFIG_FILE:-$HOME/.oci/config}"
 OCI_CLI_PROFILE="${OCI_CLI_PROFILE:-DEFAULT}"
+# The shared Vault (shared-platform, ADR 0013).
+QOPS_VAULT_ADDR="${QOPS_VAULT_ADDR:-https://vault.158-178-129-140.sslip.io}"
 
 # Tailnet traffic must never go through a corporate HTTP proxy: the proxy can't reach 100.x addresses and answers
 # "Forbidden" (seen with kubectl behind a proxy in WSL). Go and curl both understand CIDRs in NO_PROXY.
