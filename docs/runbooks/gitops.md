@@ -43,15 +43,18 @@ To add a new secret:
 make infra-rebuild   # only when rebuilding; review the plan
 make infra-apply
 make kubeconfig      # after ~5 minutes of first boot
-make bootstrap
 ```
-`make bootstrap` is safe to rerun. It skips the Helm install when Argo CD is already there.
-
-**After a full rebuild,** k3s has a new service-account key, so ESO can't log in to Vault until shared-platform
-knows it. Copy the new key into `stacks/vault-config/clusters/qops.pub.pem` there (PR, then apply):
+**After a full rebuild, register the new key before `make bootstrap`.** k3s has a new service-account key, so ESO can't
+log in to Vault until shared-platform knows it, and bootstrap would time out waiting for the Tailscale operator's Secret.
+Copy the new key into `stacks/vault-config/clusters/qops.pub.pem` there (PR, then apply):
 ```bash
 bash infra/scripts/node.sh ssh sudo openssl rsa -in /var/lib/rancher/k3s/server/tls/service.key -pubout
 ```
+Then install the platform:
+```bash
+make bootstrap
+```
+`make bootstrap` is safe to rerun. It skips the Helm install when Argo CD is already there.
 
 ## Problems
 **An Application is `OutOfSync` or `Degraded`.** `make argocd-status`, then open it in the UI to see which resource

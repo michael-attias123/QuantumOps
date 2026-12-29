@@ -22,7 +22,7 @@ checked, with each check scripted as `make verify-pN`. The design behind each it
 | P2 | [Cloud cluster (OCI Always Free + Tailscale)](phases/p2-overview.md) | platform | P0 | ✅ |
 | T | [OCI trial GPU spike](adr/0010-oci-trial-burst-layer.md) (optional, ends on trial day 27) | L3 | P2 | dropped |
 | P3 | [GitOps bootstrap](phases/p3-overview.md) | platform | P2 | ✅ |
-| P4 | Secrets from the shared Vault (ESO) | platform | P3 | ☐ |
+| P4 | [Secrets from the shared Vault (ESO)](phases/p4-overview.md) | platform | P3 | ✅ |
 | P5 | State layer (Supabase) | platform | P4 | ☐ |
 | P6 | Event-driven pipeline, one-shot (emulator) | L1, L2 | P1, P5 | ☐ |
 | P7 | Real QPU providers + cost guard | L2 | P6 | ☐ |
@@ -162,22 +162,22 @@ Cost: $0.
 [shared-platform](https://github.com/michael-attias123/shared-platform), at https://vault.158-178-129-140.sslip.io.
 
 Build
-- [ ] External Secrets Operator (wave 0); `ClusterSecretStore vault` (wave 1): path `kv`, KV v2, JWT login on
+- [x] External Secrets Operator (wave 0); `ClusterSecretStore vault` (wave 1): path `kv`, KV v2, JWT login on
       `jwt-k8s-qops` with ESO's own service-account token (audience `vault`)
-- [ ] `ExternalSecret` for the Tailscale operator's OAuth client from `kv/quantumops/tailscale`; `make bootstrap` no
+- [x] `ExternalSecret` for the Tailscale operator's OAuth client from `kv/quantumops/tailscale`; `make bootstrap` no
       longer writes it
-- [ ] `make seed-secrets` (OpenTofu output → Vault, never on screen); `make secrets-status`, `make secrets-sync`
-- [ ] shared-platform: `projects/quantumops.yaml` (Actions roles `main` and `pr`, the ESO Kubernetes role) and
+- [x] `make seed-secrets` (OpenTofu output → Vault, never on screen); `make secrets-status`, `make secrets-sync`
+- [x] shared-platform: `projects/quantumops.yaml` (Actions roles `main` and `pr`, the ESO Kubernetes role) and
       `stacks/vault-config/clusters/qops.pub.pem`
-- [ ] `make oci-bootstrap` only checks the state bucket and budget (shared-platform's `oci-foundation` owns them).
+- [x] `make oci-bootstrap` only checks the state bucket and budget (shared-platform's `oci-foundation` owns them).
       `infra/oci/kms.tf` stays as it is: it's free, and P4 destroys nothing
-- [ ] CI calls shared-platform's `security.yml@main`
+- [x] CI calls shared-platform's `security.yml@main`
 
 Definition of Done (`make verify-p4`)
-- [ ] The shared Vault answers, initialized and unsealed
-- [ ] `ClusterSecretStore vault` is Ready; `ExternalSecret tailscale/operator-oauth` shows `SecretSynced`
-- [ ] Deleting `tailscale/operator-oauth` brings it back from Vault within a minute; the Tailscale operator keeps working
-- [ ] `make verify-p3` still passes; gitleaks is clean
+- [x] The shared Vault answers, initialized and unsealed
+- [x] `ClusterSecretStore vault` is Ready; `ExternalSecret tailscale/operator-oauth` shows `SecretSynced`
+- [x] Deleting `tailscale/operator-oauth` brings it back from Vault within a minute; the Tailscale operator keeps working
+- [x] `make verify-p3` still passes; gitleaks is clean
 
 Moved out of P4: provider-token ExternalSecrets go to P7 (IBM, IonQ) and P9 (Kaggle), each phase adding its paths to
 `projects/quantumops.yaml`. The distinct ServiceAccounts (`qops-l1`, `qops-l3`, `job-tracker`) and their deny checks
