@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run OpenTofu for an infra stack with credentials from the local secret files (never from the repo).
-#   Usage: [QOPS_STACK=oci|github] tofu.sh init | plan | apply | rebuild | destroy | output | check | <tofu cmd> [args]
+#   Usage: [QOPS_STACK=oci|github|supabase] tofu.sh init | plan | apply | rebuild | destroy | output | check | <tofu cmd> [args]
 #
 #   init     connect to the state bucket (runs automatically when needed)
 #   plan     save a plan to review; nothing changes yet
@@ -8,15 +8,15 @@
 #   rebuild  (oci) plan a fresh node + fresh Tailscale key (cluster rebuild); then `apply`
 #   check    offline, all stacks: fmt, validate, tests with mocked providers (no credentials; same as CI)
 #
-# Stacks: infra/oci (default; the cluster) and infra/github (repository settings).
+# Stacks: infra/oci (default; the cluster), infra/github (repository settings) and infra/supabase (the state database).
 # Reads: ~/.oci/config, ~/.config/qops/{oci,tailscale,tofu}.env, ~/.ssh/qops_oci.pub, the tailnet name,
-# and for github a token from `gh auth token`.
+# for github a token from `gh auth token`, and for supabase its token from the shared Vault (your `vault` login).
 # shellcheck source=../bootstrap/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../bootstrap/lib.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STACK_NAME="${QOPS_STACK:-oci}"
-STACKS=(oci github)
+STACKS=(oci github supabase)
 STACK="$REPO_ROOT/infra/$STACK_NAME"
 PLAN_FILE="$STACK/.terraform/qops.tfplan"
 OCI_ENV="$QOPS_CONFIG_DIR/oci.env"
@@ -26,7 +26,7 @@ BACKEND_FILE="$QOPS_CONFIG_DIR/backend-oci.hcl"
 SSH_PUB="${QOPS_SSH_PUBLIC_KEY:-$HOME/.ssh/qops_oci.pub}"
 [[ -d "$STACK" ]] || die "unknown stack '$STACK_NAME' (one of: ${STACKS[*]})"
 APPLY_TARGET="infra-apply"
-[[ "$STACK_NAME" == "github" ]] && APPLY_TARGET="github-apply"
+[[ "$STACK_NAME" == "oci" ]] || APPLY_TARGET="$STACK_NAME-apply"
 
 tf() { tofu -chdir="$STACK" "$@"; }
 
@@ -104,6 +104,35 @@ load_oci_env() {
   [[ -n "$TF_VAR_tenancy_ocid" ]] || die "no tenancy in $OCI_CONFIG_FILE. Run: make oci-login"
 }
 
+# GET from the Supabase API. The token goes through a curl config on stdin, so it never shows up in `ps`.
+supabase_get() {
+  printf 'header = "Authorization: Bearer %s"\n' "$SUPABASE_ACCESS_TOKEN" |
+    curl -fsS --max-time 30 -K - "https://api.supabase.com/v1/$1"
+}
+
+# The account token stays in the shared Vault: it is read for each run and never written to disk.
+load_supabase_env() {
+  need vault
+  need curl
+  export VAULT_ADDR="$QOPS_VAULT_ADDR"
+  SUPABASE_ACCESS_TOKEN="$(vault kv get -mount=kv -field=access_token shared/supabase 2>/dev/null)" ||
+    die "can't read kv/shared/supabase. Log in first (in shared-platform: make vault-login); if it's empty, seed it there"
+  export SUPABASE_ACCESS_TOKEN
+
+  local orgs org plan
+  orgs="$(supabase_get organizations)" || die "the Supabase API refused the token in kv/shared/supabase"
+  org="${QOPS_SUPABASE_ORG:-}"
+  if [[ -z "$org" ]]; then
+    [[ "$(jq length <<<"$orgs")" == "1" ]] ||
+      die "set QOPS_SUPABASE_ORG to one of: $(jq -r '[.[].slug] | join(" ")' <<<"$orgs")"
+    org="$(jq -r '.[0].slug' <<<"$orgs")"
+  fi
+  # $0 rule: on a paid plan every extra project costs money.
+  plan="$(supabase_get "organizations/$org" | jq -r '.plan // "unknown"')" || plan="unknown"
+  [[ "$plan" == "free" ]] || die "Supabase organization '$org' is on the '$plan' plan; this stack only runs on 'free'"
+  export TF_VAR_organization_id="$org"
+}
+
 load_env() {
   load_common_env
   case "$STACK_NAME" in
@@ -113,6 +142,7 @@ load_env() {
         die "no GitHub token. Log in once with: gh auth login (or gh.exe on Windows)"
       export GITHUB_TOKEN
       ;;
+    supabase) load_supabase_env ;;
   esac
 }
 
@@ -157,6 +187,7 @@ case "$CMD" in
     fi
     ;;
   destroy)
+    [[ "$STACK_NAME" != "supabase" ]] || die "infra/supabase holds the platform's data and is never destroyed from here"
     ensure_init
     [[ "$STACK_NAME" == "oci" ]] &&
       warn "this deletes the cluster VM, network, KMS key (7-day pending deletion); the tailnet policy stays as is"

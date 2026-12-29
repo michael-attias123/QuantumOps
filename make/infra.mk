@@ -42,3 +42,11 @@ github-plan: ## Plan repository settings (infra/github: main branch ruleset)
 
 github-apply: ## Apply the reviewed plan from github-plan
 	QOPS_STACK=github $(TOFU_SH) apply
+
+.PHONY: supabase-plan supabase-apply
+
+supabase-plan: ## Plan the state database (infra/supabase); needs `make vault-login` in shared-platform
+	QOPS_STACK=supabase $(TOFU_SH) plan $(ARGS)
+
+supabase-apply: ## Apply the reviewed plan from supabase-plan
+	QOPS_STACK=supabase $(TOFU_SH) apply
