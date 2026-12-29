@@ -24,12 +24,13 @@ GitOps for everything (including Vault config, DB schema and experiment runs) ·
 |---|---|
 | [`research/`](research/) | **Start here as a researcher:** `algorithms/` (pure Qiskit) and `experiments/` (run requests) |
 | [`packages/`](packages/) | the Python platform (`qops-*` packages, one uv workspace) |
-| [`infra/`](infra/) | OpenTofu infrastructure (Oracle cluster from P2) and the CI kind config |
+| [`infra/`](infra/) | OpenTofu: the Oracle cluster and Tailscale (`oci/`), GitHub branch protection (`github/`), the CI kind config |
+| [`deploy/`](deploy/) | what Argo CD runs in the cluster: `apps/`, `platform/`, `charts/qops`, `envs/` |
 | [`tests/`](tests/) | repo-wide guards: architecture rules, algorithm contract, pin matrix |
 | [`docs/`](docs/) | [index](docs/README.md): architecture, roadmap, decisions, phase overviews |
 | [`make/`](make/) | make targets by area (`make help` lists them all) |
 
-GitOps manifests (`deploy/`) arrive in P3; each phase adds only the folders it fills.
+Each phase adds only the folders it fills.
 
 ## Documentation
 See the **[docs index](docs/README.md)**: [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) ·
@@ -54,5 +55,15 @@ uv run qops run --resume .qops/runs/vqe_h2/state.json      # ... and resume with
 uv run qops new algorithm my_algo --kind variational        # scaffold a pure-Qiskit algorithm
 ```
 
+## The cluster
+A single-node k3s cluster on OCI Always Free, reached only over Tailscale. Argo CD keeps it in sync with `main`.
+```bash
+make kubeconfig        # fetch the kubeconfig over Tailscale
+make argocd-status     # sync and health of every app
+make secrets-status    # are the secrets from Vault synced
+```
+Details: [OCI cluster runbook](docs/runbooks/oci-cluster.md) · [GitOps runbook](docs/runbooks/gitops.md).
+
 ## Status
-**P0 — Foundations** and **P1 — L0 contract + local runtime** done. Next: **P2 — Cloud cluster (OCI Always Free + Tailscale)**.
+P0–P4 are done: foundations, local runtime, cloud cluster, GitOps, and secrets from the shared Vault. Next: **P5 — State layer
+(Supabase)**. Full plan: [ROADMAP](docs/ROADMAP.md).
