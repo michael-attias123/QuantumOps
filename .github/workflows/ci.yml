@@ -22,9 +22,21 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-latest
+            dbmate_sha256: a11ed8783821c7b43bb00b5e9a25ff01114826576077c496907830d691ed7b5c
           - arch: arm64
             runner: ubuntu-24.04-arm
+            dbmate_sha256: 288dab6e030e1269094fae9a0fd10a54e0b1271abe267ae09e700962fa4f60f3
     runs-on: ${{ matrix.runner }}
+    # For the migration tests: a throwaway server, reachable only from this job.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      QOPS_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -32,6 +44,14 @@ jobs:
           enable-cache: true
       - name: Install workspace
         run: uv sync --locked
+      - name: Install dbmate
+        env:
+          ARCH: ${{ matrix.arch }}
+          SHA256: ${{ matrix.dbmate_sha256 }}
+        run: |
+          curl -fsSL "https://github.com/amacneil/dbmate/releases/download/v2.39.0/dbmate-linux-$ARCH" -o /tmp/dbmate
+          echo "$SHA256  /tmp/dbmate" | sha256sum --check
+          sudo install /tmp/dbmate /usr/local/bin/dbmate
       - name: Lint (ruff, mypy, yamllint)
         run: make lint
       - name: Test
