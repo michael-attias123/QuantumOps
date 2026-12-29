@@ -194,7 +194,7 @@ Build
       last free slot), in a European region (none in Israel), the Data API locked down. The Supabase token comes from
       `kv/shared/supabase`; the DB password is generated and lives only in encrypted state and Vault
 - [ ] `packages/qops-core/migrations/` (dbmate): `runs`, `iterations`, `remote_jobs`, `outbox`, `qpu_usage`,
-      `gpu_usage`, `backend_cache`; RLS on, no policies. Every object is owned by `qops_owner` (NOLOGIN) and
+      `gpu_usage`, `backend_cache`; RLS on, policies only for our own roles. Every object is owned by `qops_owner` (NOLOGIN) and
       migrations run `SET ROLE qops_owner`, so an expiring migrator login never orphans a table
 - [ ] `qops-core.store` (Postgres + S3) with conditional state-transition helpers
 - [ ] Spike, local only: a dev-mode Vault in WSL (never public) against the real pooler. Can Vault create a role

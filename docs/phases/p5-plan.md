@@ -29,14 +29,14 @@ PRs 1 and 2 can be built together, then 3 and 4. At most two at once (ADR 0014).
 ## 3. Each PR
 
 **1. `supabase-project`** (platform)
-- `infra/supabase/`: project `quantumops`, private bucket `qops-artifacts` if the provider supports it (otherwise a
-  scripted step), `prevent_destroy`, and encrypted state like the other stacks. `tofu.sh` and `make/infra.mk` learn the stack.
+- `infra/supabase/`: project `quantumops`, `prevent_destroy`, and encrypted state like the other stacks. `tofu.sh` and `make/infra.mk` learn the stack.
 - The Supabase token is read from `kv/shared/supabase` at plan time. The database password is generated.
-- Checks: `make infra-check`, with a test that fails if the plan sets a paid `instance_size`.
+- Checks: `make infra-check`, with a test that fails on any size but `nano`, the free one.
 
 **2. `migrations`** (app)
 - `packages/qops-core/migrations/` (dbmate): `runs`, `iterations`, `remote_jobs`, `outbox`, `qpu_usage`, `gpu_usage`,
-  `backend_cache`. RLS on, no policies.
+  `backend_cache`, in their own schema `qops`. RLS on, with policies only for the platform's own roles: with none at all,
+  our logins would be locked out too.
 - `qops_owner` (NOLOGIN) owns every object and migrations run as it, so an expired login never owns a table.
   Group roles hold the grants for worker, tracker and read-only use.
 - Checks: CI applies up, down and up again on a Postgres service container; a test checks owners, RLS and grants.
@@ -59,7 +59,7 @@ PRs 1 and 2 can be built together, then 3 and 4. At most two at once (ADR 0014).
 - Checks: N workers claim one transition at the same time and exactly one wins.
 
 **5. `store-artifacts`** (app)
-- An S3 client for `runs/{run_id}/it-{n}/`, signed URLs, and hydrate/dehydrate of a run. Owns `uv.lock`.
+- A script that creates the private bucket `qops-artifacts` (the provider can't), and an S3 client for `runs/{run_id}/it-{n}/`, signed URLs, and hydrate/dehydrate of a run. Owns `uv.lock`.
 - Checks: round trip in CI against SeaweedFS in a container. The same test runs against Supabase in `make verify-p5`.
 
 **6. `ci-state`** (platform)
@@ -132,7 +132,8 @@ The `make supabase-*` and `make verify-p5` targets don't exist yet; PRs 1 and 10
 - **New roles may be refused by the pooler.** An [open report](https://github.com/orgs/supabase/discussions/51929) describes
   this on a free project, with no confirmed cause. PR 3 answers it before anything depends on it.
 - Whether `kv/shared/supabase` has a value, and whether the account still has a free slot (last counted 2026-11-10).
-- Whether the provider can create buckets or S3 keys, or turn the Data API off. RLS without policies blocks reads either way.
+- The provider can't create buckets or S3 keys, and has no switch for the Data API. That API only serves the schemas it is
+  told to, and `qops` isn't one of them; RLS blocks it as well.
 - Whether the Vault VM may open connections to the pooler on port 5432.
 - Whether one daily cleanup run is enough activity to prevent a pause. PR 9 makes several small queries a day if needed.
 - External Secrets asks for a new login on every refresh, and its docs don't say it revokes old ones. They'd expire by TTL.
@@ -151,11 +152,11 @@ The `make supabase-*` and `make verify-p5` targets don't exist yet; PRs 1 and 10
 
 ```json
 [
-  {"slug": "supabase-project", "title": "infra/supabase: the free project", "builder": "platform", "goal": "OpenTofu stack for the free Supabase project quantumops with encrypted state, prevent_destroy and a private qops-artifacts bucket; make supabase-plan and supabase-apply", "paths": ["infra/supabase/", "infra/scripts/tofu.sh", "make/infra.mk"], "checks": ["make infra-check", "make lint"], "dependsOn": []},
-  {"slug": "migrations", "title": "qops-core: database migrations", "builder": "app", "goal": "dbmate migrations for the seven state tables, owned by qops_owner, RLS on without policies, group roles for grants; tested up, down, up on Postgres in CI", "paths": ["packages/qops-core/migrations/", "packages/qops-core/tests/", "make/dev.mk", ".github/workflows/ci.yml"], "checks": ["make lint", "make test"], "dependsOn": []},
+  {"slug": "supabase-project", "title": "infra/supabase: the free project", "builder": "platform", "goal": "OpenTofu stack for the free Supabase project quantumops with encrypted state and prevent_destroy, refused on any plan but Free; make supabase-plan and supabase-apply", "paths": ["infra/supabase/", "infra/scripts/tofu.sh", "infra/bootstrap/lib.sh", "deploy/bootstrap/scripts/common.sh", "make/infra.mk", "tests/"], "checks": ["make infra-check", "make lint"], "dependsOn": []},
+  {"slug": "migrations", "title": "qops-core: database migrations", "builder": "app", "goal": "dbmate migrations for the seven state tables, owned by qops_owner, RLS on with policies only for the platform roles, group roles for grants; tested up, down, up on Postgres in CI", "paths": ["packages/qops-core/migrations/", "packages/qops-core/tests/", "pyproject.toml", "uv.lock", "docs/ARCHITECTURE.md", ".github/workflows/ci.yml"], "checks": ["make lint", "make test"], "dependsOn": []},
   {"slug": "pooler-spike", "title": "Spike: Vault logins through the Supabase pooler", "builder": "platform", "goal": "A script with a localhost dev Vault that answers the five questions of the plan, and a draft of ADR 0015 that the owner's run completes", "paths": ["infra/supabase/spike/", "docs/adr/"], "checks": ["make lint"], "dependsOn": ["supabase-project"]},
   {"slug": "store-postgres", "title": "qops-core: Postgres store", "builder": "app", "goal": "Store interface and Postgres implementation with conditional state transitions and a transactional outbox; concurrent claim test", "paths": ["packages/qops-core/src/", "packages/qops-core/tests/", "packages/qops-core/pyproject.toml", "uv.lock"], "checks": ["make lint", "make test"], "dependsOn": ["migrations"]},
-  {"slug": "store-artifacts", "title": "qops-core: S3 artifacts", "builder": "app", "goal": "S3 artifact client with signed URLs and hydrate/dehydrate of a run, tested against SeaweedFS in CI", "paths": ["packages/qops-core/src/", "packages/qops-core/tests/", "packages/qops-core/pyproject.toml", "uv.lock", ".github/workflows/ci.yml"], "checks": ["make lint", "make test"], "dependsOn": ["store-postgres"]},
+  {"slug": "store-artifacts", "title": "qops-core: S3 artifacts", "builder": "app", "goal": "A script that creates the bucket, an S3 artifact client with signed URLs and hydrate/dehydrate of a run, tested against SeaweedFS in CI", "paths": ["packages/qops-core/src/", "packages/qops-core/tests/", "packages/qops-core/pyproject.toml", "uv.lock", ".github/workflows/ci.yml"], "checks": ["make lint", "make test"], "dependsOn": ["store-postgres"]},
   {"slug": "ci-state", "title": "deploy: Postgres and SeaweedFS for ci", "builder": "platform", "goal": "In-cluster Postgres and SeaweedFS, enabled only in the ci environment", "paths": ["deploy/platform/ci-state/", "deploy/apps/values.yaml", "deploy/envs/ci/values.yaml", "deploy/envs/oci/values.yaml", "tests/"], "checks": ["make deploy-check", "make lint", "make test"], "dependsOn": []},
   {"slug": "db-credentials", "title": "deploy: database logins from Vault", "builder": "platform", "goal": "Service accounts, generators and ExternalSecrets for the database logins and S3 keys, in the form ADR 0015 picks; needs the shared-platform request applied first", "paths": ["deploy/platform/state-config/", "deploy/apps/values.yaml", "deploy/envs/", "deploy/bootstrap/scripts/seed-secrets.sh"], "checks": ["make deploy-check", "make lint"], "dependsOn": ["pooler-spike", "ci-state"]},
   {"slug": "migration-job", "title": "deploy: migrations before each sync", "builder": "platform", "goal": "dbmate and the migrations in the qops-runtime image, run by an Argo CD PreSync Job as qops-migrator with a deadline", "paths": ["packages/qops-runtime/Dockerfile", ".dockerignore", "deploy/charts/qops/", "deploy/envs/"], "checks": ["make deploy-check", "make lint"], "dependsOn": ["migrations", "db-credentials"]},
